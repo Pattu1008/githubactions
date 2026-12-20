@@ -1,0 +1,25 @@
+#1
+name: First GitHub Actions Workflow
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  first-job:
+    name: My First Job
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Display message
+        run: echo "Hello from GitHub Actions!"
+
+      - name: Display repository
+        run: echo "Repository: $GITHUB_REPOSITORY"
+
+      - name: Display branch
+        run: echo "Branch: $GITHUB_REF_NAME"
