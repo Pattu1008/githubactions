@@ -62,12 +62,30 @@ jobs:
           cd order-service
           mvn test
 
+  
+  # DOCKER BUILD JOB
+  docker-build:
+    name: Build Docker Images
+    runs-on: ubuntu-latest
+    needs: test
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Build Product Service Image
+        run: |
+          docker build -t product-service:${{ github.sha }} ./product-service
+
+      - name: Build Order Service Image
+        run: |
+          docker build -t order-service:${{ github.sha }} ./order-service
 
   # DEPLOY JOB
   deploy:
     name: Deploy Application
     runs-on: ubuntu-latest
-    needs: test
+    needs: docker-build
 
     steps:
       - name: Deploy Product Service
@@ -77,3 +95,5 @@ jobs:
       - name: Deploy Order Service
         run: |
           echo "Deploying Order Service"
+
+  
