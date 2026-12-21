@@ -24,6 +24,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          cache: maven
+          cache-dependency-path: |
+            product-service/pom.xml
+            order-service/pom.xml
 
       - name: Build Product Service
         run: |
@@ -51,6 +55,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          cache: maven
+          cache-dependency-path: |
+            product-service/pom.xml
+            order-service/pom.xml
 
       - name: Test Product Service
         run: |
@@ -63,31 +71,85 @@ jobs:
           mvn test
 
   
-  # DOCKER BUILD JOB
+  # DOCKER BUILD AND PUSH JOB
   docker-build:
-    name: Build Docker Images
+    name: Build and Push Docker Images
     runs-on: ubuntu-latest
     needs: test
 
     steps:
+      # 1. Checkout source code
       - name: Checkout source code
         uses: actions/checkout@v4
 
+      # 2. Configure AWS credentials
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ap-south-1
+
+      # 3. Verify AWS identity
+      - name: Verify AWS Identity
+        run: |
+          aws sts get-caller-identity
+
+      # 4. Login to Amazon ECR
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      # 5. Build Product Service image
       - name: Build Product Service Image
         run: |
           docker build -t product-service:${{ github.sha }} ./product-service
-          
 
+      # 6. Build Order Service image
       - name: Build Order Service Image
         run: |
           docker build -t order-service:${{ github.sha }} ./order-service
-          
 
+      
+      # Tag Product Service with commit SHA
+      - name: Tag Product Service Image
+        run: |
+          docker tag product-service:${{ github.sha }} \
+          ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.ap-south-1.amazonaws.com/product-service:${{ github.sha }}
+
+      # Tag Order Service with commit SHA
+      - name: Tag Order Service Image
+        run: |
+          docker tag order-service:${{ github.sha }} \
+          ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.ap-south-1.amazonaws.com/order-service:${{ github.sha }}
+
+      # Tag both images as latest
+      - name: Tag Latest Images
+        if: github.ref == 'refs/heads/main'
+        run: |
+          docker tag product-service:${{ github.sha }} \
+          ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.ap-south-1.amazonaws.com/product-service:latest
+
+          docker tag order-service:${{ github.sha }} \
+          ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.ap-south-1.amazonaws.com/order-service:latest
+
+
+      # 9. Verify Docker images
       - name: Verify Docker Images
         run: |
           docker images
 
+      - name: Push Product Service Images
+        run: |
+          docker push ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.ap-south-1.amazonaws.com/product-service:${{ github.sha }}
+          docker push ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.ap-south-1.amazonaws.com/product-service:latest
 
+      - name: Push Order Service Images
+        run: |
+          docker push ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.ap-south-1.amazonaws.com/order-service:${{ github.sha }}
+          docker push ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.ap-south-1.amazonaws.com/order-service:latest
+  
+ 
   # DEPLOY JOB
   deploy:
     name: Deploy Application
