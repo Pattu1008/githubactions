@@ -76,10 +76,12 @@ jobs:
       - name: Build Product Service Image
         run: |
           docker build -t product-service:${{ github.sha }} ./product-service
+          docker Images
 
       - name: Build Order Service Image
         run: |
           docker build -t order-service:${{ github.sha }} ./order-service
+          docker Images
 
   # DEPLOY JOB
   deploy:
